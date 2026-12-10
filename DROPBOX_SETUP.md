@@ -18,7 +18,9 @@ The copy at hrvstpdcst.com/transcripts/ is kept too, because the podcast feed li
 6. In GitHub, go to Settings > Secrets and variables > Actions and add:
    `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN`.
 7. On the same GitHub page, open the **Variables** tab and add `DROPBOX_FOLDER`: the folder's
-   path inside Dropbox, for example `Church/Sermon Transcripts` (not the full path on your computer).
+   path inside Dropbox (not the full path on your computer), for example
+   `Andrew Cartledge – Sermon Library/01 – {year} Sermons`. `{year}` becomes the sermon's year.
+   Copy folder names exactly: the dash in these is longer than a hyphen.
 8. In GitHub, go to Actions > **Check Dropbox** > **Run workflow**. A test file should appear in
    that folder. If it doesn't, check the spelling: Dropbox creates a new folder for a path it can't find.
 

@@ -948,7 +948,7 @@ def save_transcripts_to_dropbox(transcript: str, vtt_path: Path, slug: str,
         dropbox_upload.upload_files({
             f"{slug}.txt": dropbox_upload.readable_transcript(transcript, title, speaker, sermon_date),
             f"{slug}.vtt": vtt_path.read_text(encoding="utf-8"),
-        })
+        }, year=sermon_date[:4])
     except Exception as e:
         print(f"::warning::Transcript not saved to Dropbox ({e})")
         try:

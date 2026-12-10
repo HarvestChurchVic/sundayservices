@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+from datetime import date
 
 import requests
 
@@ -56,11 +57,13 @@ def _path_root_header(token: str) -> dict:
     return {"Dropbox-API-Path-Root": json.dumps({".tag": "root", "root": root})}
 
 
-def upload_files(files: dict) -> None:
+def upload_files(files: dict, year: str) -> None:
     """files is {file name: text}. An existing file with the same name is
-    replaced, so re-running a sermon never makes duplicates."""
+    replaced, so re-running a sermon never makes duplicates.
+
+    "{year}" in DROPBOX_FOLDER is replaced with the sermon's year."""
     token = _access_token()
-    folder = os.environ.get("DROPBOX_FOLDER", "").strip().strip("/")
+    folder = os.environ.get("DROPBOX_FOLDER", "").strip().strip("/").replace("{year}", year)
     path_root = _path_root_header(token) if folder else {}
     for name, text in files.items():
         path = f"/{folder}/{name}" if folder else f"/{name}"
@@ -90,4 +93,5 @@ def readable_transcript(transcript: str, title: str, speaker: str, sermon_date: 
 if __name__ == "__main__":
     if not is_configured():
         sys.exit("Missing Dropbox secrets: " + ", ".join(n for n in SECRET_NAMES if not os.environ.get(n)))
-    upload_files({"dropbox-connection-test.txt": "Dropbox is connected. You can delete this file.\n"})
+    upload_files({"dropbox-connection-test.txt": "Dropbox is connected. You can delete this file.\n"},
+                 str(date.today().year))
