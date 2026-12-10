@@ -40,16 +40,34 @@ def _access_token() -> str:
     return resp.json()["access_token"]
 
 
+def _path_root_header(token: str) -> dict:
+    """On Dropbox team accounts, shared team folders sit above the member's
+    own folder. This points the upload at the top level so they can be
+    reached. On a personal account it changes nothing."""
+    resp = requests.post(
+        "https://api.dropboxapi.com/2/users/get_current_account",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30,
+    )
+    if not resp.ok:
+        print(f"Warning: couldn't check the Dropbox account type ({resp.status_code}).")
+        return {}
+    root = resp.json()["root_info"]["root_namespace_id"]
+    return {"Dropbox-API-Path-Root": json.dumps({".tag": "root", "root": root})}
+
+
 def upload_files(files: dict) -> None:
     """files is {file name: text}. An existing file with the same name is
     replaced, so re-running a sermon never makes duplicates."""
     token = _access_token()
     folder = os.environ.get("DROPBOX_FOLDER", "").strip().strip("/")
+    path_root = _path_root_header(token) if folder else {}
     for name, text in files.items():
         path = f"/{folder}/{name}" if folder else f"/{name}"
         resp = requests.post(
             "https://content.dropboxapi.com/2/files/upload",
             headers={
+                **path_root,
                 "Authorization": f"Bearer {token}",
                 "Dropbox-API-Arg": json.dumps({"path": path, "mode": "overwrite", "mute": True}),
                 "Content-Type": "application/octet-stream",
