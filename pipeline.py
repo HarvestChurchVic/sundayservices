@@ -48,6 +48,8 @@ from botocore.client import Config as BotoConfig
 from dotenv import load_dotenv
 from feedgen.feed import FeedGenerator
 
+import dropbox_upload
+
 WORKDIR = Path(__file__).parent
 DOWNLOADS = WORKDIR / "downloads"
 FEED_STATE_FILE = WORKDIR / "feed_items.json"  # local record of published episodes
@@ -430,6 +432,27 @@ the duplicate check matches on title and date together.
 """
     msg = MIMEText(body)
     msg["Subject"] = f"Skipped (looks like a duplicate): {title}"
+    msg["From"] = env("EMAIL_FROM")
+    msg["To"] = env("EMAIL_TO")
+    with smtplib.SMTP(env("SMTP_HOST"), int(env("SMTP_PORT", default="587"))) as server:
+        server.starttls()
+        server.login(env("SMTP_USERNAME"), env("SMTP_PASSWORD"))
+        server.send_message(msg)
+
+
+def send_dropbox_failure_email(title: str, sermon_date: str, slug: str, error: str) -> None:
+    body = f"""The sermon is still being published as normal, but its transcript could not be saved to Dropbox.
+
+Title: {title}
+Sermon date: {sermon_date}
+
+A copy of the timed caption file should be at:
+{env("R2_PUBLIC_BASE_URL").rstrip("/")}/transcripts/{slug}.vtt
+
+Error: {error}
+"""
+    msg = MIMEText(body)
+    msg["Subject"] = f"Transcript not saved to Dropbox: {title}"
     msg["From"] = env("EMAIL_FROM")
     msg["To"] = env("EMAIL_TO")
     with smtplib.SMTP(env("SMTP_HOST"), int(env("SMTP_PORT", default="587"))) as server:
@@ -913,6 +936,27 @@ def queue_for_social(context: dict) -> None:
     print("Queued for Spotify check, social posts and completion email (pending_social.json).")
 
 
+def save_transcripts_to_dropbox(transcript: str, vtt_path: Path, slug: str,
+                                title: str, speaker: str, sermon_date: str) -> None:
+    """Keeps a copy of the transcript in Dropbox. Not essential, so a failure
+    never stops the sermon going out, but it does send an email so it
+    doesn't go unnoticed."""
+    if not dropbox_upload.is_configured():
+        print("Dropbox isn't set up yet, so no transcript copy was saved there (see DROPBOX_SETUP.md).")
+        return
+    try:
+        dropbox_upload.upload_files({
+            f"{slug}.txt": dropbox_upload.readable_transcript(transcript, title, speaker, sermon_date),
+            f"{slug}.vtt": vtt_path.read_text(encoding="utf-8"),
+        })
+    except Exception as e:
+        print(f"::warning::Transcript not saved to Dropbox ({e})")
+        try:
+            send_dropbox_failure_email(title, sermon_date, slug, str(e))
+        except (Exception, SystemExit) as mail_error:
+            print(f"Warning: couldn't send the Dropbox warning email either ({mail_error}).")
+
+
 # ---------------------------------------------------------------------------
 # Orchestration
 # ---------------------------------------------------------------------------
@@ -992,6 +1036,7 @@ def main():
     mp3_path = download_and_extract(args.youtube_url, slug, source_key=args.source_file)
     vtt_path = mp3_path.with_suffix(".vtt")
     transcript = transcribe(mp3_path, vtt_path=vtt_path)
+    save_transcripts_to_dropbox(transcript, vtt_path, slug, args.title, speaker_name, args.sermon_date)
     blurb_parts = generate_blurb(transcript, args.title, speaker_name, recent_episodes=episodes)
 
     mp3_url = upload_to_r2(mp3_path, f"audio/{slug}.mp3")
