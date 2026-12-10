@@ -98,7 +98,7 @@ jobs:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-          DROPBOX_FOLDER: ${{ vars.DROPBOX_FOLDER }}
+          DROPBOX_FOLDER: ${{ vars.DROPBOX_FOLDER || 'Andrew Cartledge – Sermon Library/01 – {year} Sermons' }}
           # Passed through an environment variable so any name (apostrophes,
           # quotes and all) reaches the pipeline intact
           GUEST_NAME: ${{ github.event.inputs.guest_name }}
